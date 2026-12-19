@@ -17,36 +17,38 @@
   #t{font-size:clamp(1.5rem,5.5vw,2.4rem);font-style:italic;text-align:center;margin:0 0 6px;min-width:6ch}
   #m{max-width:36ch;text-align:center;line-height:1.6;font-size:1.1rem;margin:10px 0 4px;min-width:6ch}
   #s{color:var(--soft);font-style:italic;margin:0 0 16px;min-width:6ch;text-align:center}
-  [contenteditable]{outline:none;border-radius:6px;padding:2px 8px}
-  [contenteditable]:focus-visible{box-shadow:0 0 0 1px var(--pk)}
-  [data-ph]:empty::before{content:attr(data-ph);color:var(--soft);opacity:.4}
-  .view [data-ph]:empty{display:none}
+  #t:empty,#m:empty,#s:empty{display:none}
   #art{
     font-family:"Courier New",Courier,monospace;font-weight:700;line-height:1;margin:0;
     white-space:pre;cursor:grab;touch-action:pan-y;user-select:none;-webkit-user-select:none;
   }
   #art:active{cursor:grabbing}
   #art i{font-style:normal}
-  #bar{display:flex;gap:10px}
-  .view #bar{display:none}
-  button{font:inherit;color:var(--ink);background:transparent;border:1px solid var(--pk);
-    border-radius:999px;padding:7px 18px;cursor:pointer}
-  button:hover{background:#c2307a}
-  button:focus-visible{outline:2px solid #ffd6e8;outline-offset:3px}
+  #play{position:fixed;right:16px;bottom:16px;width:46px;height:46px;border-radius:50%;font-size:22px;line-height:1;
+    color:var(--ink);background:rgba(232,80,154,.25);border:1px solid var(--pk);cursor:pointer;backdrop-filter:blur(4px)}
+  #play:hover{background:#c2307a}
+  #play:focus-visible{outline:2px solid #ffd6e8;outline-offset:3px}
 </style>
 </head>
 <body>
 
-<h1 id="t" contenteditable="plaintext-only" data-ph="Write a title"></h1>
+<!-- ===== CTRL+F: EDIT_TITLE  -> type your title between the h1 tags (leave empty to hide) ===== -->
+<h1 id="t"></h1>
+
 <pre id="art" aria-label="A rotating 3D bouquet of pink tulips, roses and daisies tied with bows, drawn in text characters"></pre>
-<p id="m" contenteditable="plaintext-only" data-ph="Write your message"></p>
-<p id="s" contenteditable="plaintext-only" data-ph="Sign off"></p>
-<div id="bar"><button id="copy" type="button">Copy share link</button></div>
+
+<!-- ===== CTRL+F: EDIT_MESSAGE  -> type your message between the p tags (leave empty to hide) ===== -->
+<p id="m"></p>
+
+<!-- ===== CTRL+F: EDIT_SIGNOFF  -> type your sign-off between the p tags (leave empty to hide) ===== -->
+<p id="s"></p>
+
+<!-- ===== CTRL+F: MUSIC_FILE  -> the song is the file named music.mp3 in the same GitHub folder.
+     If your file has another name, change src="music.mp3" below to match exactly. ===== -->
+<audio id="bgm" src="music.mp3" loop preload="auto"></audio>
+<button id="play" type="button" aria-label="Play music">&#9834;</button>
 
 <script>
-/* Optional: pre-fill text here (otherwise just click the lines on the page and type) */
-const DEFAULT = { t:"", m:"", s:"" };
-
 const W=96, H=54, K=3.9, D=60, TILT=.3;
 const P=[];
 const E=(x,y,z,nx,ny,nz,c,b)=>P.push([x,y,z,nx,ny,nz,c,b||0]);
@@ -169,8 +171,7 @@ function draw(ang){
 }
 
 let ang=.6,last=0,drag=null;
-const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
-function loop(t){requestAnimationFrame(loop);if(t-last<33)return;last=t;if(!drag&&!reduce)ang+=.014;draw(ang);}
+function loop(t){requestAnimationFrame(loop);if(t-last<33)return;last=t;if(!drag)ang+=.014;draw(ang);}
 art.addEventListener("pointerdown",e=>{drag={x:e.clientX};art.setPointerCapture(e.pointerId);});
 art.addEventListener("pointermove",e=>{if(drag){ang+=(e.clientX-drag.x)*.012;drag.x=e.clientX;}});
 ["pointerup","pointercancel"].forEach(n=>art.addEventListener(n,()=>drag=null));
@@ -181,27 +182,11 @@ function fit(){
 }
 addEventListener("resize",fit);
 
-/* ---------- editable text ---------- */
-const els={t:document.getElementById("t"),m:document.getElementById("m"),s:document.getElementById("s")};
-const read=()=>({t:els.t.innerText.trim(),m:els.m.innerText.trim(),s:els.s.innerText.trim()});
-const fill=d=>{for(const k in els)els[k].textContent=d[k]||"";};
-let shared=null;
-if(location.hash.startsWith("#d=")){try{shared=JSON.parse(decodeURIComponent(location.hash.slice(3)));}catch(e){}}
-if(shared){
-  document.body.classList.add("view");fill(shared);
-  for(const k in els)els[k].removeAttribute("contenteditable");
-}else{
-  let saved=null;try{saved=JSON.parse(localStorage.getItem("bouquet-text"));}catch(e){}
-  fill(saved||DEFAULT);
-  for(const k in els)els[k].addEventListener("input",()=>{try{localStorage.setItem("bouquet-text",JSON.stringify(read()));}catch(e){}});
-}
-document.getElementById("copy").addEventListener("click",()=>{
-  const url=location.href.split("#")[0]+"#d="+encodeURIComponent(JSON.stringify(read()));
-  (navigator.clipboard?navigator.clipboard.writeText(url):Promise.reject()).then(
-    ()=>{copy.textContent="Copied";setTimeout(()=>copy.textContent="Copy share link",1600);},
-    ()=>prompt("Copy this link:",url));
-});
-
+const bgm=document.getElementById("bgm"),playBtn=document.getElementById("play");
+const setIcon=()=>{playBtn.innerHTML=bgm.paused?"&#9834;":"&#10074;&#10074;";playBtn.setAttribute("aria-label",bgm.paused?"Play music":"Pause music");};
+playBtn.addEventListener("click",()=>{bgm.paused?bgm.play().catch(()=>{}):bgm.pause();});
+bgm.addEventListener("play",setIcon);bgm.addEventListener("pause",setIcon);
+bgm.addEventListener("error",()=>{playBtn.style.display="none";});
 fit();requestAnimationFrame(loop);
 </script>
 </body>

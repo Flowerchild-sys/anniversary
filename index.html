@@ -171,7 +171,7 @@ function draw(ang){
 }
 
 let ang=.6,last=0,drag=null;
-function loop(t){requestAnimationFrame(loop);if(t-last<33)return;last=t;if(!drag)ang+=.014;draw(ang);}
+function loop(t){requestAnimationFrame(loop);if(t-last<33)return;last=t;if(!drag)ang+=.0043;draw(ang);}
 art.addEventListener("pointerdown",e=>{drag={x:e.clientX};art.setPointerCapture(e.pointerId);});
 art.addEventListener("pointermove",e=>{if(drag){ang+=(e.clientX-drag.x)*.012;drag.x=e.clientX;}});
 ["pointerup","pointercancel"].forEach(n=>art.addEventListener(n,()=>drag=null));
